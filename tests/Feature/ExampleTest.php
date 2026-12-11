@@ -8,12 +8,12 @@ use Tests\TestCase;
 class ExampleTest extends TestCase
 {
     /**
-     * A basic test example.
+     * The app opens on the private staff sign-in page.
      */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_the_root_route_redirects_to_sign_in(): void
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response->assertRedirect('/login');
     }
 }
