@@ -125,7 +125,7 @@ it('allows owners into the owner workspace', function () {
     $response = $this->actingAs($owner)->get('/owner');
 
     $response->assertOk()
-        ->assertSeeText('Owner workspace');
+        ->assertSeeText('Ringkasan hari ini');
 });
 
 it('forbids cashiers from the owner workspace', function () {

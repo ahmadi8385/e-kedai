@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\Owner\AccountRequestController;
 use App\Http\Controllers\Owner\CategoryController;
+use App\Http\Controllers\Owner\DashboardController;
 use App\Http\Controllers\Owner\PasswordController;
 use App\Http\Controllers\Owner\ProductController;
 use App\Http\Controllers\Owner\StaffController;
@@ -28,6 +29,8 @@ Route::post('/register', [RegisteredUserController::class, 'store'])
     ->name('register.store');
 
 Route::middleware('auth')->group(function () {
+    Route::view('/profile', 'profile')->name('profile');
+
     Route::get('/dashboard', function (Request $request): RedirectResponse {
         $destination = $request->user()->isOwner() ? 'owner.dashboard' : 'orders.index';
 
@@ -52,6 +55,6 @@ Route::middleware('auth')->group(function () {
         Route::resource('products', ProductController::class)->except(['show']);
         Route::resource('staff', StaffController::class)->except(['show']);
 
-        Route::view('/', 'owner.dashboard')->name('dashboard');
+        Route::get('/', DashboardController::class)->name('dashboard');
     });
 });
