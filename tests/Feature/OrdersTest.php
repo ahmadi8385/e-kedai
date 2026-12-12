@@ -18,7 +18,7 @@ it('lets cashiers create orders using active products and saves price snapshots'
     $response = $this->actingAs($cashier)->post('/orders', [
         'total' => 1,
         'items' => [
-            ['product_id' => $product->id, 'quantity' => 2],
+            ['product_id' => $product->id, 'quantity' => 1],
         ],
     ]);
 
@@ -28,16 +28,188 @@ it('lets cashiers create orders using active products and saves price snapshots'
     $this->assertDatabaseHas('orders', [
         'id' => $order->id,
         'user_id' => $cashier->id,
-        'total' => 32000,
+        'total' => 16000,
     ]);
     $this->assertDatabaseHas('order_items', [
         'order_id' => $order->id,
         'product_id' => $product->id,
         'product_name' => 'Iced coffee',
         'unit_price' => 16000,
-        'quantity' => 2,
-        'line_total' => 32000,
+        'quantity' => 1,
+        'line_total' => 16000,
     ]);
+});
+
+it('shows cashiers a read-only catalog of active product cards', function () {
+    $cashier = User::factory()->create();
+    $category = Category::factory()->create(['name' => 'Minuman']);
+    Product::factory()->for($category)->create([
+        'name' => 'Iced coffee',
+        'is_active' => true,
+    ]);
+    Product::factory()->for($category)->create([
+        'name' => 'Seasonal tea',
+        'is_active' => false,
+    ]);
+
+    $this->withoutVite();
+
+    $this->actingAs($cashier)->get('/menu')
+        ->assertOk()
+        ->assertSeeText('Minuman')
+        ->assertSeeText('Iced coffee')
+        ->assertDontSeeText('Seasonal tea')
+        ->assertSee('name="product_ids[]"', false)
+        ->assertSee('data-category-filter', false)
+        ->assertSee('Photo not available')
+        ->assertDontSeeText('Edit')
+        ->assertDontSeeText('Tambah Menu Baru')
+        ->assertDontSee(route('owner.products.create'), false);
+});
+
+it('preserves selected products when cashiers return from order review', function () {
+    $cashier = User::factory()->create();
+    $product = Product::factory()->for(Category::factory())->create([
+        'name' => 'Iced coffee',
+    ]);
+
+    $this->withoutVite();
+
+    $this->actingAs($cashier)->get('/menu?'.http_build_query([
+        'product_ids' => [$product->id],
+    ]))
+        ->assertOk()
+        ->assertSee('value="'.$product->id.'" class="peer sr-only" data-menu-product checked', false);
+});
+
+it('drops products that are no longer active when restoring a cashier selection', function () {
+    $cashier = User::factory()->create();
+    $category = Category::factory()->create();
+    $activeProduct = Product::factory()->for($category)->create([
+        'name' => 'Iced coffee',
+    ]);
+    $inactiveProduct = Product::factory()->for($category)->create([
+        'name' => 'Seasonal tea',
+        'is_active' => false,
+    ]);
+
+    $this->withoutVite();
+
+    $this->actingAs($cashier)->get('/menu?'.http_build_query([
+        'product_ids' => [$activeProduct->id, $inactiveProduct->id],
+    ]))
+        ->assertOk()
+        ->assertSeeText('Iced coffee')
+        ->assertDontSeeText('Seasonal tea')
+        ->assertSeeText('Some selected menu items are no longer available');
+});
+
+it('lets cashiers review and create an order with multiple products using database prices', function () {
+    $cashier = User::factory()->create();
+    $category = Category::factory()->create();
+    $coffee = Product::factory()->for($category)->create([
+        'name' => 'Iced coffee',
+        'price' => 16000,
+    ]);
+    $tea = Product::factory()->for($category)->create([
+        'name' => 'Lemon tea',
+        'price' => 8000,
+    ]);
+
+    $this->withoutVite();
+
+    $this->actingAs($cashier)
+        ->get('/orders/create?'.http_build_query([
+            'product_ids' => [$coffee->id, $tea->id],
+        ]))
+        ->assertOk()
+        ->assertSeeText('Review Pesanan')
+        ->assertSeeText('Iced coffee')
+        ->assertSeeText('Lemon tea')
+        ->assertSee('name="items[0][product_id]" value="'.$coffee->id.'"', false)
+        ->assertSee('name="items[0][quantity]" value="1"', false)
+        ->assertSee('name="items[1][product_id]" value="'.$tea->id.'"', false)
+        ->assertSee('name="items[1][quantity]" value="1"', false)
+        ->assertDontSeeText('Quantity');
+
+    $response = $this->post('/orders', [
+        'total' => 1,
+        'items' => [
+            ['product_id' => $coffee->id, 'quantity' => 1],
+            ['product_id' => $tea->id, 'quantity' => 1],
+        ],
+    ]);
+
+    $order = Order::query()->firstOrFail();
+    $response->assertRedirect("/orders/{$order->id}");
+    $this->assertDatabaseHas('orders', [
+        'id' => $order->id,
+        'user_id' => $cashier->id,
+        'total' => 24000,
+    ]);
+    $this->assertDatabaseHas('order_items', [
+        'order_id' => $order->id,
+        'product_id' => $coffee->id,
+        'quantity' => 1,
+        'unit_price' => 16000,
+        'line_total' => 16000,
+    ]);
+    $this->assertDatabaseHas('order_items', [
+        'order_id' => $order->id,
+        'product_id' => $tea->id,
+        'quantity' => 1,
+        'unit_price' => 8000,
+        'line_total' => 8000,
+    ]);
+});
+
+it('redirects cashiers to the menu when no products are selected', function () {
+    $cashier = User::factory()->create();
+
+    $this->actingAs($cashier)->get('/orders/create')
+        ->assertRedirect('/menu');
+});
+
+it('rejects duplicate products from cashier order reviews', function () {
+    $cashier = User::factory()->create();
+    $activeProduct = Product::factory()->for(Category::factory())->create();
+
+    $this->actingAs($cashier)
+        ->from('/menu')
+        ->get('/orders/create?'.http_build_query([
+            'product_ids' => [$activeProduct->id, $activeProduct->id],
+        ]))
+        ->assertRedirect('/menu')
+        ->assertSessionHasErrors('product_ids.1');
+});
+
+it('rejects inactive products from cashier order reviews', function () {
+    $cashier = User::factory()->create();
+    $inactiveProduct = Product::factory()->for(Category::factory())->create([
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($cashier)
+        ->from('/menu')
+        ->get('/orders/create?'.http_build_query([
+            'product_ids' => [$inactiveProduct->id],
+        ]))
+        ->assertRedirect('/menu')
+        ->assertSessionHasErrors('product_ids.0');
+});
+
+it('rejects cashier order items with more than one unit', function () {
+    $cashier = User::factory()->create();
+    $product = Product::factory()->for(Category::factory())->create();
+
+    $this->actingAs($cashier)->post('/orders', [
+        'items' => [
+            ['product_id' => $product->id, 'quantity' => 2],
+        ],
+    ])
+        ->assertSessionHasErrors('items.0.quantity');
+
+    $this->assertDatabaseCount('orders', 0);
 });
 
 it('lets cashiers and owners read the shared order list and details', function () {
@@ -152,4 +324,55 @@ it('escapes order item names in order details', function () {
     $response->assertOk()
         ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
         ->assertDontSee('<script>alert(1)</script>', false);
+});
+
+it('shows cashiers an owner-style mobile beranda with their order actions', function () {
+    $cashier = User::factory()->create();
+    $category = Category::factory()->create();
+    $product = Product::factory()->for($category)->create([
+        'name' => 'Es Kopi Susu',
+        'is_active' => true,
+    ]);
+
+    $this->withoutVite();
+
+    $this->actingAs($cashier)->get('/beranda')
+        ->assertOk()
+        ->assertSeeText('Hai, '.$cashier->name)
+        ->assertSee('Cari menu favoritmu...', false)
+        ->assertSeeText('Menu Paling Laris')
+        ->assertSeeText('Kategori')
+        ->assertSeeText('Pesanan Terakhir')
+        ->assertSeeText('Es Kopi Susu')
+        ->assertSee('/menu', false)
+        ->assertDontSee(route('orders.create'), false)
+        ->assertDontSee(route('owner.products.index'), false)
+        ->assertDontSeeText('Kelola usaha');
+});
+
+it('renders cashier menu product cards with photo placeholders and no quantity controls', function () {
+    $cashier = User::factory()->create();
+    Product::factory()->for(Category::factory())->create([
+        'name' => 'Iced coffee',
+    ]);
+
+    $this->withoutVite();
+
+    $this->actingAs($cashier)->get('/menu')
+        ->assertOk()
+        ->assertSeeText('Photo not available')
+        ->assertSee('name="product_ids[]"', false)
+        ->assertDontSeeText('Quantity');
+});
+
+it('keeps the visible quantity field on the owner order form', function () {
+    $owner = User::factory()->owner()->create();
+    Product::factory()->for(Category::factory())->create();
+
+    $this->withoutVite();
+
+    $this->actingAs($owner)->get('/orders/create')
+        ->assertOk()
+        ->assertSeeText('Quantity')
+        ->assertSee('name="items[0][quantity]" type="number"', false);
 });

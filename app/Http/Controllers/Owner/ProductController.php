@@ -11,10 +11,19 @@ use Illuminate\Http\Request;
 
 class ProductController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('owner.products.index', [
-            'products' => Product::query()->with('category')->latest('id')->paginate(10),
+            'products' => Product::query()
+                ->with('category')
+                ->when($request->filled('category_id'), function ($query) use ($request): void {
+                    $query->where('category_id', $request->integer('category_id'));
+                })
+                ->latest('id')
+                ->paginate(10)
+                ->withQueryString(),
+            'categories' => Category::query()->orderBy('name')->get(),
+            'selectedCategoryId' => $request->integer('category_id'),
         ]);
     }
 
