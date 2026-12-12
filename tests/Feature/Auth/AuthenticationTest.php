@@ -111,18 +111,18 @@ it('sends owners to the owner workspace', function () {
     $response->assertRedirect('/owner');
 });
 
-it('sends cashiers to the order workspace', function () {
+it('sends cashiers to the cashier beranda', function () {
     $cashier = User::factory()->create();
 
     $response = $this->actingAs($cashier)->get('/dashboard');
 
-    $response->assertRedirect('/orders');
+    $response->assertRedirect('/beranda');
 });
 
 it('allows owners into the owner workspace', function () {
     $owner = User::factory()->owner()->create();
 
-    $response = $this->actingAs($owner)->get('/owner');
+    $response = $this->actingAs($owner)->withSession(['display_mode' => 'desktop'])->get('/owner');
 
     $response->assertOk()
         ->assertSeeText('Ringkasan hari ini');

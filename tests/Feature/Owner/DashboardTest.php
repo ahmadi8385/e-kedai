@@ -60,7 +60,7 @@ it('shows today order value, count, best seller, and recent orders to owners', f
         'line_total' => 99000,
     ]);
 
-    $this->actingAs($owner)->get('/owner')
+    $this->actingAs($owner)->withSession(['display_mode' => 'desktop'])->get('/owner')
         ->assertOk()
         ->assertSeeText('Rp 68.000')
         ->assertSeeText('2 pesanan')
@@ -90,7 +90,7 @@ it('uses the configured WITA calendar day for daily order totals', function () {
 
     $this->withoutVite();
 
-    $this->actingAs($owner)->get('/owner')
+    $this->actingAs($owner)->withSession(['display_mode' => 'desktop'])->get('/owner')
         ->assertOk()
         ->assertSeeText('Rp 5.000')
         ->assertSeeText('1 pesanan');
@@ -101,7 +101,7 @@ it('shows an empty state when an owner has no orders', function () {
 
     $this->withoutVite();
 
-    $this->actingAs($owner)->get('/owner')
+    $this->actingAs($owner)->withSession(['display_mode' => 'desktop'])->get('/owner')
         ->assertOk()
         ->assertSeeText('Belum ada pesanan hari ini')
         ->assertSeeText('Belum ada produk terlaris hari ini');
@@ -111,4 +111,34 @@ it('prevents cashiers from viewing the owner dashboard', function () {
     $cashier = User::factory()->create();
 
     $this->actingAs($cashier)->get('/owner')->assertForbidden();
+});
+
+it('renders the owner dashboard with the mobile home sections', function () {
+    $owner = User::factory()->owner()->create();
+
+    $this->withoutVite();
+
+    $this->actingAs($owner)->get('/owner')
+        ->assertOk()
+        ->assertSee('Cari menu favoritmu...', false)
+        ->assertSeeText('Menu Paling Laris')
+        ->assertSeeText('Kategori')
+        ->assertSeeText('Pesanan Terakhir')
+        ->assertSee('action="'.route('owner.dashboard').'"', false)
+        ->assertDontSeeText('Es Kopi Susu Gula Aren')
+        ->assertDontSeeText('Selesai')
+        ->assertDontSee('border-2 border-[#f7f7f7] bg-red-500', false);
+});
+
+it('filters popular products by the dashboard search term', function () {
+    $owner = User::factory()->owner()->create();
+    $kopi = Product::factory()->create(['name' => 'Es Kopi Susu', 'is_active' => true]);
+    Product::factory()->create(['name' => 'Roti Bakar', 'is_active' => true]);
+
+    $this->withoutVite();
+
+    $this->actingAs($owner)->get('/owner?q=Kopi')
+        ->assertOk()
+        ->assertSeeText('Es Kopi Susu')
+        ->assertDontSeeText('Roti Bakar');
 });

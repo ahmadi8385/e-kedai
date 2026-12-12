@@ -21,8 +21,34 @@ class OrderController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View|RedirectResponse
     {
+        if (! $request->user()->isOwner()) {
+            if (! $request->has('product_ids')) {
+                return redirect()->route('cashier.menu');
+            }
+
+            $validated = $request->validate([
+                'product_ids' => ['required', 'array', 'min:1'],
+                'product_ids.*' => [
+                    'required',
+                    'integer',
+                    'distinct',
+                    Rule::exists('products', 'id')->where('is_active', true),
+                ],
+            ]);
+            $products = Product::query()
+                ->with('category')
+                ->whereIn('id', $validated['product_ids'])
+                ->orderBy('name')
+                ->get();
+
+            return view('cashier.order-review', [
+                'products' => $products,
+                'total' => $products->sum('price'),
+            ]);
+        }
+
         return view('orders.create', [
             'products' => Product::query()->where('is_active', true)->orderBy('name')->get(),
         ]);
@@ -30,7 +56,9 @@ class OrderController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate($this->rules());
+        $validated = $request->validate($this->rules(
+            oneUnitPerItem: ! $request->user()->isOwner(),
+        ));
 
         $order = DB::transaction(function () use ($request, $validated): Order {
             $order = Order::query()->create([
@@ -86,19 +114,24 @@ class OrderController extends Controller
     /**
      * @return array<string, array<int, string|object>>
      */
-    private function rules(bool $activeProductsOnly = true): array
+    private function rules(bool $activeProductsOnly = true, bool $oneUnitPerItem = false): array
     {
         $productRule = Rule::exists('products', 'id');
+        $quantityRules = ['required', 'integer', 'min:1'];
 
         if ($activeProductsOnly) {
             $productRule->where('is_active', true);
+        }
+
+        if ($oneUnitPerItem) {
+            $quantityRules[] = Rule::in([1]);
         }
 
         return [
             'items' => ['required', 'array', 'min:1'],
             'items.*' => ['required', 'array:product_id,quantity'],
             'items.*.product_id' => ['required', 'integer', $productRule, 'distinct'],
-            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.quantity' => $quantityRules,
         ];
     }
 

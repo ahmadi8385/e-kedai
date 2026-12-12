@@ -5,9 +5,6 @@ test('example', function () {
 
     $response->assertStatus(200);
 });
-<?php
-
-<?php
 
 test('example', function () {
     $response = $this->get('/');

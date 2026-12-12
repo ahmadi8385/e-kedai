@@ -189,3 +189,39 @@ it('shows catalog data only in the owner workspace', function () {
         ->assertOk()
         ->assertSeeText('Kopi Susu');
 });
+
+it('renders the owner catalog with mobile menu category tabs', function () {
+    $owner = User::factory()->owner()->create();
+    $category = Category::factory()->create([
+        'name' => 'Minuman',
+    ]);
+    Product::factory()->for($category)->create([
+        'name' => 'Es Kopi Susu',
+    ]);
+
+    $this->withoutVite();
+
+    $this->actingAs($owner)->get('/owner/products')
+        ->assertOk()
+        ->assertSeeText('Menu')
+        ->assertSeeText('Semua')
+        ->assertSeeText('Minuman')
+        ->assertSeeText('Es Kopi Susu')
+        ->assertSeeText('Tambah Menu Baru')
+        ->assertDontSee('border-2 border-[#f7f7f7] bg-red-500', false);
+});
+
+it('filters owner catalog products by category', function () {
+    $owner = User::factory()->owner()->create();
+    $drinks = Category::factory()->create(['name' => 'Minuman']);
+    $food = Category::factory()->create(['name' => 'Makanan']);
+    Product::factory()->for($drinks)->create(['name' => 'Es Kopi']);
+    Product::factory()->for($food)->create(['name' => 'Roti Bakar']);
+
+    $this->withoutVite();
+
+    $this->actingAs($owner)->get('/owner/products?category_id='.$drinks->id)
+        ->assertOk()
+        ->assertSeeText('Es Kopi')
+        ->assertDontSeeText('Roti Bakar');
+});
