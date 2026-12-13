@@ -22,6 +22,27 @@
         @endcan
     </div>
 
+    <section class="mt-6 flex flex-col gap-3 rounded-2xl border border-ink/10 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <p class="text-sm font-semibold">Order status</p>
+            <span @class([
+                'mt-2 inline-flex rounded-full px-3 py-1 text-sm font-semibold',
+                'bg-green-100 text-green-700' => $order->completed,
+                'bg-orange-100 text-orange-700' => ! $order->completed,
+            ])>
+                {{ $order->completed ? 'Done' : 'Not done' }}
+            </span>
+        </div>
+        <form method="POST" action="{{ route('orders.completion.update', $order) }}">
+            @csrf
+            @method('PATCH')
+            <input type="hidden" name="completed" value="{{ $order->completed ? '0' : '1' }}">
+            <button type="submit" class="min-h-11 rounded-xl bg-brand px-4 font-semibold text-white transition hover:bg-brand/90">
+                {{ $order->completed ? 'Mark not done' : 'Mark done' }}
+            </button>
+        </form>
+    </section>
+
     <section class="mt-8 overflow-hidden rounded-3xl border border-ink/10 bg-card shadow-sm">
         <div class="hidden grid-cols-[1fr_auto_auto_auto] gap-4 border-b border-ink/10 bg-cream/70 px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-muted sm:grid">
             <span>Item</span>

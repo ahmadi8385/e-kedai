@@ -32,7 +32,16 @@
             <div class="divide-y divide-ink/10">
                 @foreach ($orders as $order)
                     <a href="{{ route('orders.show', $order) }}" class="grid gap-2 px-4 py-4 transition hover:bg-cream/60 sm:grid-cols-[1fr_1.2fr_1fr_auto] sm:items-center sm:gap-4 sm:px-6">
-                        <span class="font-bold">Order #{{ $order->id }}</span>
+                        <span class="flex flex-col gap-1">
+                            <span class="font-bold">Order #{{ $order->id }}</span>
+                            <span @class([
+                                'inline-flex w-fit rounded-full px-2 py-0.5 text-xs font-semibold',
+                                'bg-green-100 text-green-700' => $order->completed,
+                                'bg-orange-100 text-orange-700' => ! $order->completed,
+                            ])>
+                                {{ $order->completed ? 'Done' : 'Not done' }}
+                            </span>
+                        </span>
                         <span class="text-sm text-muted">{{ $order->user->name }}</span>
                         <span class="font-semibold">Rp {{ number_format($order->total, 0, ',', '.') }}</span>
                         <span class="text-sm font-semibold text-brand">View <span aria-hidden="true">→</span></span>

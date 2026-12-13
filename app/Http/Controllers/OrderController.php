@@ -81,6 +81,17 @@ class OrderController extends Controller
         ]);
     }
 
+    public function updateCompletion(Request $request, Order $order): RedirectResponse
+    {
+        $validated = $request->validate([
+            'completed' => ['required', 'boolean'],
+        ]);
+        $order->update($validated);
+
+        return redirect()->route('orders.show', $order)
+            ->with('status', $validated['completed'] ? 'Order marked as done.' : 'Order marked as not done.');
+    }
+
     public function edit(Order $order): View
     {
         return view('orders.edit', [

@@ -73,6 +73,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 
+    Route::patch('/orders/{order}/completion', [OrderController::class, 'updateCompletion'])
+        ->name('orders.completion.update');
+
     Route::resource('orders', OrderController::class)->only(['index', 'show', 'create', 'store']);
 
     Route::middleware('can:manage-shop')->group(function () {

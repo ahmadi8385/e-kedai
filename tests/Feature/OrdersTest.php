@@ -29,6 +29,7 @@ it('lets cashiers create orders using active products and saves price snapshots'
         'id' => $order->id,
         'user_id' => $cashier->id,
         'total' => 16000,
+        'completed' => false,
     ]);
     $this->assertDatabaseHas('order_items', [
         'order_id' => $order->id,
@@ -39,6 +40,86 @@ it('lets cashiers create orders using active products and saves price snapshots'
         'line_total' => 16000,
     ]);
 });
+
+it('lets cashiers and owners change an order completion state', function (string $role) {
+    $user = $role === 'owner'
+        ? User::factory()->owner()->create()
+        : User::factory()->create();
+    $order = Order::factory()->create();
+
+    $this->actingAs($user)
+        ->patch("/orders/{$order->id}/completion", ['completed' => true])
+        ->assertRedirect("/orders/{$order->id}");
+
+    $this->assertDatabaseHas('orders', [
+        'id' => $order->id,
+        'completed' => true,
+    ]);
+
+    $this->patch("/orders/{$order->id}/completion", ['completed' => false])
+        ->assertRedirect("/orders/{$order->id}");
+
+    $this->assertDatabaseHas('orders', [
+        'id' => $order->id,
+        'completed' => false,
+    ]);
+})->with(['cashier', 'owner']);
+
+it('rejects invalid order completion values', function () {
+    $user = User::factory()->create();
+    $order = Order::factory()->create();
+
+    $this->actingAs($user)
+        ->patch("/orders/{$order->id}/completion", ['completed' => 'finished'])
+        ->assertSessionHasErrors('completed');
+
+    expect($order->fresh()->completed)->toBeFalse();
+});
+
+it('requires authentication to update order completion', function () {
+    $order = Order::factory()->create();
+
+    $this->patch("/orders/{$order->id}/completion", ['completed' => true])
+        ->assertRedirect('/login');
+});
+
+it('returns not found when updating a nonexistent order', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->patch(route('orders.completion.update', 999999), ['completed' => true])
+        ->assertNotFound();
+});
+
+it('shows order completion status and the opposite action to both roles', function (string $role, bool $completed) {
+    $user = $role === 'owner'
+        ? User::factory()->owner()->create()
+        : User::factory()->create();
+    $order = Order::factory()->create(['completed' => $completed]);
+    $expectedStatus = $completed ? 'Done' : 'Not done';
+    $expectedAction = $completed ? 'Mark not done' : 'Mark done';
+    $nextValue = $completed ? '0' : '1';
+
+    $this->withoutVite();
+
+    $this->actingAs($user)->get('/orders')
+        ->assertOk()
+        ->assertSeeText($expectedStatus);
+
+    $this->get("/orders/{$order->id}")
+        ->assertOk()
+        ->assertSeeText($expectedStatus)
+        ->assertSeeText($expectedAction)
+        ->assertSee('action="'.route('orders.completion.update', $order).'"', false)
+        ->assertSee('method="POST"', false)
+        ->assertSee('name="_method" value="PATCH"', false)
+        ->assertSee('name="completed" value="'.$nextValue.'"', false);
+})->with([
+    'cashier and not done' => ['cashier', false],
+    'cashier and done' => ['cashier', true],
+    'owner and not done' => ['owner', false],
+    'owner and done' => ['owner', true],
+]);
 
 it('shows cashiers a read-only catalog of active product cards', function () {
     $cashier = User::factory()->create();

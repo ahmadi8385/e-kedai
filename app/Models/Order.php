@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['user_id', 'total'])]
+#[Fillable(['user_id', 'total', 'completed'])]
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
@@ -29,6 +29,7 @@ class Order extends Model
     {
         return [
             'total' => 'integer',
+            'completed' => 'boolean',
         ];
     }
 }
