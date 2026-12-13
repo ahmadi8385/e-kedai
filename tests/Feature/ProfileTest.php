@@ -44,7 +44,7 @@ it('shows cashiers only their available profile and order menu links', function 
         ->assertSeeText('Beranda')
         ->assertSee('grid-cols-4', false)
         ->assertDontSee(route('owner.products.index'), false)
-        ->assertSee('href="'.route('orders.create').'"', false);
+        ->assertSee('href="'.route('cashier.menu').'"', false);
 });
 
 it('renders a phone bottom navigation while keeping the main navigation for wide screens', function () {

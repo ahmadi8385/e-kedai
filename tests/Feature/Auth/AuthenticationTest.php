@@ -147,8 +147,13 @@ it('persists the selected role for a staff account', function (string $role) {
     ]);
 })->with(['owner', 'cashier']);
 
-it('does not seed a default staff account', function () {
-    $this->seed(DatabaseSeeder::class);
+it('prevents demo account seeding in production', function () {
+    $this->app->detectEnvironment(fn () => 'production');
 
-    $this->assertDatabaseCount('users', 0);
+    $this->expectException(RuntimeException::class);
+    $this->expectExceptionMessage('Demo seeding is only available in local or testing environments.');
+    $this->artisan('db:seed', [
+        '--class' => DatabaseSeeder::class,
+        '--force' => true,
+    ]);
 });
