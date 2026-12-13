@@ -3,7 +3,7 @@
 @section('title', 'Staff sign in')
 
 @section('content')
-    <main class="grid min-h-screen lg:grid-cols-2">
+    <main class="grid min-h-screen bg-[#f7f7f7] lg:grid-cols-2 lg:bg-cream">
         <section class="relative hidden overflow-hidden bg-brand px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between xl:px-16">
             <div class="absolute -right-32 -top-20 size-96 rounded-full border border-white/10"></div>
             <div class="absolute -bottom-48 -left-32 size-[32rem] rounded-full border border-white/10"></div>
@@ -23,13 +23,13 @@
             <p class="relative text-sm text-white/60">Good work starts with a good cup.</p>
         </section>
 
-        <section class="flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
-            <div class="w-full max-w-md">
+        <section class="flex items-center justify-center px-4 py-6 sm:px-8 sm:py-10 lg:px-12">
+            <div class="w-full max-w-md rounded-2xl border border-ink/5 bg-card p-5 shadow-sm sm:p-8 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
                 <a href="{{ route('login') }}" class="flex items-center gap-3 lg:hidden">
                     <span class="grid size-11 place-items-center rounded-2xl bg-brand text-lg font-bold text-white">K</span>
                     <span class="text-lg font-bold">Kedai Kita</span>
                 </a>
-                <div class="mt-10 lg:mt-0">
+                <div class="mt-7 lg:mt-0">
                     <p class="text-sm font-semibold uppercase tracking-[0.18em] text-brand">Staff sign in</p>
                     <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Welcome back</h2>
                     <p class="mt-3 leading-6 text-muted">Sign in to manage orders and your shop.</p>
@@ -48,7 +48,7 @@
                     </p>
                 @endif
 
-                <form method="POST" action="{{ route('login.store') }}" class="mt-7 space-y-5">
+                <form method="POST" action="{{ route('login.store') }}" class="mt-7 space-y-4">
                     @csrf
                     <div>
                         <label for="username" class="mb-1.5 block text-sm font-semibold">Username</label>
